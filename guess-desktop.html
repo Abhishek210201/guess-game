@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Guess the Number</title>
+<meta name="claude:search" content="A desktop number guessing game with a beautiful animated gradient background. The player finds a secret number from 1 to 100 using higher or lower hints, with a live range display, guess history, stats and a win celebration.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink: #0f172a;
+    --ink-soft: #475569;
+    --ink-faint: #94a3b8;
+    --glass: rgba(255, 255, 255, 0.72);
+    --line: rgba(15, 23, 42, 0.08);
+    --indigo: #4f46e5;
+    --violet: #7c3aed;
+    --sky: #0ea5e9;
+    --rose: #f43f5e;
+    --amber: #f59e0b;
+    --emerald: #10b981;
+    --radius: 22px;
+    --shadow: 0 30px 60px -20px rgba(30, 27, 75, 0.35), 0 8px 20px -8px rgba(30, 27, 75, 0.15);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --ink: #e2e8f0;
+      --ink-soft: #94a3b8;
+      --ink-faint: #64748b;
+      --glass: rgba(15, 23, 42, 0.6);
+      --line: rgba(226, 232, 240, 0.08);
+      --shadow: 0 30px 60px -20px rgba(0, 0, 0, 0.6);
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { min-height: 100%; }
+  body {
+    margin: 0;
+    font-family: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+    color: var(--ink);
+    background: #eef2ff;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+  }
+
+  /* ---------- Animated background ---------- */
+  .bg {
+    position: fixed; inset: 0; z-index: -1; overflow: hidden;
+    background:
+      radial-gradient(1200px 800px at 10% -10%, #c7d2fe 0%, transparent 60%),
+      radial-gradient(900px 700px at 100% 0%, #fbcfe8 0%, transparent 55%),
+      radial-gradient(1000px 900px at 50% 120%, #bae6fd 0%, transparent 60%),
+      linear-gradient(160deg, #eef2ff 0%, #fdf4ff 50%, #ecfeff 100%);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) .bg {
+      background:
+        radial-gradient(1200px 800px at 10% -10%, #312e81 0%, transparent 60%),
+        radial-gradient(900px 700px at 100% 0%, #701a75 0%, transparent 55%),
+        radial-gradient(1000px 900px at 50% 120%, #0c4a6e 0%, transparent 60%),
+        linear-gradient(160deg, #0b1020 0%, #140b22 50%, #06141c 100%);
+    }
+  }
+  .orb {
+    position: absolute; border-radius: 50%; filter: blur(60px); opacity: .55;
+    animation: drift 18s ease-in-out infinite alternate;
+  }
+  .orb.a { width: 420px; height: 420px; background: #818cf8; top: -120px; left: -80px; }
+  .orb.b { width: 360px; height: 360px; background: #f0abfc; top: 30%; right: -100px; animation-duration: 22s; }
+  .orb.c { width: 300px; height: 300px; background: #7dd3fc; bottom: -120px; left: 35%; animation-duration: 16s; }
+  @keyframes drift {
+    from { transform: translate(0, 0) scale(1); }
+    to { transform: translate(60px, -40px) scale(1.12); }
+  }
+  .grain {
+    position: absolute; inset: 0; opacity: .05; pointer-events: none;
+    background-image: linear-gradient(rgba(15,23,42,.6) 1px, transparent 1px), linear-gradient(90deg, rgba(15,23,42,.6) 1px, transparent 1px);
+    background-size: 40px 40px;
+    mask-image: radial-gradient(ellipse at center, #000 30%, transparent 75%);
+  }
+
+  /* ---------- Layout ---------- */
+  .page {
+    min-height: 100vh;
+    display: grid;
+    grid-template-columns: 1.05fr 1fr;
+    align-items: center;
+    gap: 56px;
+    max-width: 1140px;
+    margin: 0 auto;
+    padding: 56px 40px;
+  }
+
+  .brand {
+    display: inline-flex; align-items: center; gap: 10px;
+    font-family: "Space Grotesk", "Inter", sans-serif; font-weight: 700; font-size: 15px;
+    letter-spacing: .02em; color: var(--ink);
+  }
+  .brand .mark {
+    width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center;
+    background: linear-gradient(135deg, var(--indigo), var(--violet)); color: #fff; font-size: 17px;
+    box-shadow: 0 8px 18px -6px rgba(79,70,229,.6);
+  }
+  h1 {
+    font-family: "Space Grotesk", "Inter", sans-serif;
+    font-size: 56px; line-height: 1.02; letter-spacing: -.03em; font-weight: 700;
+    margin: 28px 0 16px;
+  }
+  h1 .grad {
+    background: linear-gradient(90deg, var(--indigo), var(--violet) 45%, var(--rose));
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .lede { font-size: 17px; line-height: 1.6; color: var(--ink-soft); max-width: 470px; margin: 0 0 32px; }
+
+  .numberline { position: relative; height: 84px; margin-bottom: 26px; }
+  .numberline .rail {
+    position: absolute; left: 0; right: 0; top: 40px; height: 6px; border-radius: 6px;
+    background: var(--line);
+  }
+  .numberline .window {
+    position: absolute; top: 36px; height: 14px; border-radius: 8px;
+    background: linear-gradient(90deg, var(--sky), var(--indigo));
+    box-shadow: 0 6px 16px -4px rgba(79,70,229,.5);
+    transition: left .5s cubic-bezier(.2,.8,.2,1), width .5s cubic-bezier(.2,.8,.2,1);
+  }
+  .numberline .tick { position: absolute; top: 56px; font-size: 12px; color: var(--ink-faint); transform: translateX(-50%); }
+  .numberline .dot {
+    position: absolute; top: 31px; width: 24px; height: 24px; margin-left: -12px; border-radius: 50%;
+    background: #fff; border: 3px solid var(--rose);
+    animation: popIn .35s ease-out both;
+  }
+  .numberline .dot.up { border-color: var(--sky); }
+  .numberline .dot.win { border-color: var(--emerald); background: var(--emerald); }
+  .numberline .dot::after {
+    content: attr(data-n); position: absolute; top: -26px; left: 50%; transform: translateX(-50%);
+    font-size: 12px; font-weight: 700; color: var(--ink); white-space: nowrap;
+  }
+
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+  .stat {
+    padding: 18px; border-radius: 18px; background: var(--glass);
+    border: 1px solid var(--line); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+    box-shadow: 0 10px 30px -14px rgba(30,27,75,.25);
+  }
+  .stat span { display: block; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .08em; color: var(--ink-faint); }
+  .stat strong { display: block; margin-top: 6px; font-family: "Space Grotesk", sans-serif; font-size: 28px; font-weight: 700; }
+
+  /* ---------- Game card ---------- */
+  .card {
+    background: var(--glass);
+    border: 1px solid rgba(255,255,255,.6);
+    border-radius: 28px;
+    padding: 34px;
+    backdrop-filter: blur(24px) saturate(140%);
+    -webkit-backdrop-filter: blur(24px) saturate(140%);
+    box-shadow: var(--shadow);
+    animation: rise .7s cubic-bezier(.2,.8,.2,1) both;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) .card { border-color: rgba(255,255,255,.08); }
+  }
+  .card-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 22px; }
+  .card-head h2 { margin: 0; font-size: 18px; font-weight: 700; }
+  .pill {
+    font-size: 12px; font-weight: 600; padding: 6px 12px; border-radius: 999px;
+    background: rgba(79,70,229,.1); color: var(--indigo);
+  }
+
+  .feedback {
+    min-height: 92px; border-radius: 18px; padding: 18px;
+    display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center;
+    background: rgba(255,255,255,.55); border: 1px solid var(--line);
+    transition: background .3s, border-color .3s;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) .feedback { background: rgba(15,23,42,.5); }
+  }
+  #msg { font-size: 19px; font-weight: 700; }
+  #sub { font-size: 14px; color: var(--ink-soft); margin-top: 4px; }
+  .feedback.up { border-color: rgba(14,165,233,.5); }
+  .feedback.up #msg { color: var(--sky); }
+  .feedback.down { border-color: rgba(244,63,94,.5); }
+  .feedback.down #msg { color: var(--rose); }
+  .feedback.win { border-color: rgba(16,185,129,.6); background: rgba(16,185,129,.1); }
+  .feedback.win #msg { color: var(--emerald); }
+  .feedback.err #msg { color: var(--amber); }
+  .feedback.shake { animation: shake .4s; }
+
+  .heat { margin: 18px 0 6px; height: 8px; border-radius: 999px; background: var(--line); overflow: hidden; }
+  #heat {
+    height: 100%; width: 0%; border-radius: 999px;
+    background: linear-gradient(90deg, #7dd3fc, #fbbf24, #f43f5e);
+    transition: width .5s cubic-bezier(.2,.8,.2,1);
+  }
+  .heat-labels { display: flex; justify-content: space-between; font-size: 12px; color: var(--ink-faint); margin-bottom: 20px; }
+
+  .form { display: flex; gap: 12px; }
+  #guess {
+    flex: 1; min-width: 0; height: 58px; padding: 0 20px;
+    font: 600 22px "Space Grotesk", "Inter", sans-serif; text-align: center;
+    color: var(--ink); background: #fff;
+    border: 2px solid transparent; border-radius: 16px;
+    box-shadow: 0 0 0 1px var(--line), 0 6px 18px -10px rgba(30,27,75,.3);
+    outline: none; transition: border-color .2s, box-shadow .2s;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) #guess { background: #0f172a; }
+  }
+  #guess:focus { border-color: var(--indigo); box-shadow: 0 0 0 5px rgba(79,70,229,.15); }
+  #guess::placeholder { color: var(--ink-faint); font-weight: 500; font-size: 16px; }
+  #guess:disabled { opacity: .5; }
+  #guess::-webkit-outer-spin-button, #guess::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+  #guess { -moz-appearance: textfield; }
+
+  .btn {
+    height: 58px; padding: 0 28px; border: 0; border-radius: 16px; cursor: pointer;
+    font: 600 16px "Inter", sans-serif; color: #fff;
+    background: linear-gradient(135deg, var(--indigo), var(--violet));
+    box-shadow: 0 14px 28px -10px rgba(79,70,229,.7);
+    transition: transform .15s, box-shadow .15s, opacity .2s;
+  }
+  .btn:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 18px 32px -10px rgba(79,70,229,.8); }
+  .btn:active:not(:disabled) { transform: translateY(0) scale(.98); }
+  .btn:disabled { opacity: .45; cursor: not-allowed; box-shadow: none; }
+  .btn.ghost {
+    width: 100%; margin-top: 20px; height: 52px;
+    background: transparent; color: var(--indigo); border: 1.5px solid rgba(79,70,229,.35); box-shadow: none;
+  }
+  .btn.ghost:hover:not(:disabled) { background: rgba(79,70,229,.06); transform: none; box-shadow: none; }
+  .hidden { display: none !important; }
+
+  .keys { margin-top: 12px; font-size: 12px; color: var(--ink-faint); text-align: center; }
+  kbd {
+    font: 600 11px "Inter", sans-serif; padding: 2px 6px; border-radius: 6px;
+    background: rgba(255,255,255,.7); border: 1px solid var(--line); color: var(--ink-soft);
+  }
+
+  .history-head { margin: 26px 0 10px; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .08em; color: var(--ink-faint); }
+  .history { display: flex; flex-wrap: wrap; gap: 8px; min-height: 36px; max-height: 120px; overflow-y: auto; }
+  .chip {
+    display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border-radius: 12px;
+    font-size: 14px; font-weight: 600; background: rgba(255,255,255,.7); border: 1px solid var(--line);
+    animation: popIn .3s ease-out both;
+  }
+  .chip i { font-style: normal; font-size: 12px; }
+  .chip.up i { color: var(--sky); }
+  .chip.down i { color: var(--rose); }
+  .chip.win { background: rgba(16,185,129,.15); border-color: rgba(16,185,129,.5); color: #047857; }
+
+  .confetti {
+    position: fixed; top: -14px; width: 9px; height: 13px; border-radius: 2px; z-index: 50; pointer-events: none;
+    animation: fall linear forwards;
+  }
+
+  @keyframes rise { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: none; } }
+  @keyframes popIn { from { opacity: 0; transform: scale(.85); } to { opacity: 1; transform: none; } }
+  @keyframes shake { 0%,100% { transform: translateX(0); } 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+  @keyframes fall { to { transform: translateY(110vh) rotate(720deg); } }
+
+  @media (max-width: 900px) {
+    .page { grid-template-columns: 1fr; gap: 36px; padding: 36px 20px; }
+    h1 { font-size: 42px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+  }
+</style>
+</head>
+<body>
+  <div class="bg" aria-hidden="true">
+    <div class="orb a"></div><div class="orb b"></div><div class="orb c"></div>
+    <div class="grain"></div>
+  </div>
+
+  <div class="page">
+    <section>
+      <div class="brand"><span class="mark">#</span> Guess Lab</div>
+      <h1>Find the <span class="grad">secret</span><br>number.</h1>
+      <p class="lede">A secret number is hidden between <b>1 and 100</b>. Every guess gets a hint: <b>higher</b> or <b>lower</b>. Find it in as few attempts as you can.</p>
+
+      <div class="numberline" id="line" aria-hidden="true">
+        <div class="rail"></div>
+        <div class="window" id="window"></div>
+        <span class="tick" style="left:0%">1</span>
+        <span class="tick" style="left:50%">50</span>
+        <span class="tick" style="left:100%">100</span>
+      </div>
+
+      <div class="stats">
+        <div class="stat"><span>Attempts</span><strong id="count">0</strong></div>
+        <div class="stat"><span>Range</span><strong id="range">1-100</strong></div>
+        <div class="stat"><span>Best</span><strong id="best">--</strong></div>
+      </div>
+    </section>
+
+    <section class="card" id="card">
+      <div class="card-head">
+        <h2>Your guess</h2>
+        <span class="pill">Range: 1 - 100</span>
+      </div>
+
+      <div class="feedback" id="feedback">
+        <div id="msg">Make your first guess</div>
+        <div id="sub">Hints will appear here</div>
+      </div>
+
+      <div class="heat"><div id="heat"></div></div>
+      <div class="heat-labels"><span>Cold</span><span>Hot</span></div>
+
+      <div class="form">
+        <input id="guess" type="number" inputmode="numeric" min="1" max="100" placeholder="1 - 100" aria-label="Your guess">
+        <button id="go" class="btn" type="button">Guess</button>
+      </div>
+      <p class="keys">Press <kbd>Enter</kbd> to submit</p>
+
+      <div class="history-head">Previous guesses</div>
+      <div class="history" id="history"></div>
+
+      <button id="again" class="btn ghost hidden" type="button">Play again</button>
+    </section>
+  </div>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+  const input = $("guess"), go = $("go"), msg = $("msg"), sub = $("sub"),
+        feedback = $("feedback"), heat = $("heat"), historyEl = $("history"),
+        card = $("card"), again = $("again"), countEl = $("count"),
+        rangeEl = $("range"), bestEl = $("best"), line = $("line"), win_ = $("window");
+
+  let secret, lo, hi, tries, best = null, over = false, winTime = 0;
+
+  const pos = (n) => ((n - 1) / 99) * 100;
+
+  function setFeedback(text, detail, cls) {
+    msg.textContent = text;
+    sub.textContent = detail;
+    feedback.className = "feedback " + (cls || "");
+    msg.style.animation = "none"; void msg.offsetWidth; msg.style.animation = "";
+  }
+
+  function shakeCard() {
+    feedback.classList.remove("shake"); void feedback.offsetWidth; feedback.classList.add("shake");
+  }
+
+  function drawRange() {
+    win_.style.left = pos(lo) + "%";
+    win_.style.width = (pos(hi) - pos(lo)) + "%";
+    countEl.textContent = tries.length;
+    rangeEl.textContent = lo === hi ? String(lo) : `${lo}-${hi}`;
+    bestEl.textContent = best ?? "--";
+  }
+
+  function dot(n, cls) {
+    const d = document.createElement("div");
+    d.className = "dot " + cls;
+    d.dataset.n = n;
+    d.style.left = pos(n) + "%";
+    line.appendChild(d);
+  }
+
+  function chip(n, cls, arrow) {
+    const c = document.createElement("span");
+    c.className = "chip " + cls;
+    c.innerHTML = `${n} <i>${arrow}</i>`;
+    historyEl.prepend(c);
+  }
+
+  function confetti() {
+    const colors = ["#4f46e5", "#7c3aed", "#f43f5e", "#f59e0b", "#10b981", "#0ea5e9"];
+    for (let i = 0; i < 110; i++) {
+      const c = document.createElement("div");
+      c.className = "confetti";
+      c.style.left = Math.random() * 100 + "vw";
+      c.style.background = colors[i % colors.length];
+      c.style.animationDuration = 2 + Math.random() * 2.2 + "s";
+      c.style.animationDelay = Math.random() * 0.5 + "s";
+      document.body.appendChild(c);
+      setTimeout(() => c.remove(), 4800);
+    }
+  }
+
+  function newGame() {
+    secret = Math.floor(Math.random() * 100) + 1;
+    lo = 1; hi = 100; tries = []; over = false;
+    historyEl.innerHTML = "";
+    line.querySelectorAll(".dot").forEach((d) => d.remove());
+    heat.style.width = "0%";
+    setFeedback("Make your first guess", "Hints will appear here", "");
+    input.value = ""; input.disabled = false; go.disabled = false;
+    again.classList.add("hidden");
+    card.classList.remove("win");
+    drawRange();
+    input.focus();
+  }
+
+  function submit() {
+    if (over) return;
+    const raw = input.value.trim();
+    const g = Number(raw);
+
+    if (raw === "" || !Number.isInteger(g) || g < 1 || g > 100) {
+      setFeedback("Enter a number between 1 and 100", "This attempt doesn't count", "err");
+      shakeCard(); input.select(); return;
+    }
+    if (tries.includes(g)) {
+      setFeedback(`You already tried ${g}`, "Try a different number", "err");
+      shakeCard(); input.select(); return;
+    }
+
+    tries.push(g);
+    input.value = "";
+    input.focus();
+
+    if (g > secret) {
+      hi = Math.min(hi, g - 1);
+      setFeedback("Lower number please ↓", "Your guess is too high", "down");
+      chip(g, "down", "↓");
+      dot(g, "");
+      heat.style.width = Math.max(6, 100 - ((g - secret) / 99) * 100) + "%";
+    } else if (g < secret) {
+      lo = Math.max(lo, g + 1);
+      setFeedback("Higher number please ↑", "Your guess is too low", "up");
+      chip(g, "up", "↑");
+      dot(g, "up");
+      heat.style.width = Math.max(6, 100 - ((secret - g) / 99) * 100) + "%";
+    } else {
+      win(g);
+      return;
+    }
+    drawRange();
+  }
+
+  function win(g) {
+    over = true;
+    const n = tries.length;
+    best = best === null ? n : Math.min(best, n);
+    lo = hi = g;
+    drawRange();
+    dot(g, "win");
+    heat.style.width = "100%";
+    setFeedback(`Correct! Found it in ${n} ${n === 1 ? "attempt" : "attempts"}`, `The number was ${g} 🎉`, "win");
+    chip(g, "win", "✓");
+    input.disabled = true; go.disabled = true; input.blur();
+    card.classList.add("win");
+    confetti();
+    winTime = Date.now();
+    again.classList.remove("hidden");
+  }
+
+  go.addEventListener("click", submit);
+  input.addEventListener("keydown", (e) => { if (e.key === "Enter") submit(); });
+  again.addEventListener("click", () => { if (Date.now() - winTime > 600) newGame(); });
+
+  newGame();
+</script>
+</body>
+</html>
